@@ -1,2 +1,105 @@
-# milla
-Milla: pay-per-call API for AI agents on Stellar. x402 USDC micropayments, a budget-limited agent client, and a dashboard with on-chain proof of every payment.
+# Milla
+
+Pay-per-call API for AI agents on Stellar. Agents pay in USDC over [x402](https://www.x402.org/),
+a budget policy decides what is worth paying for, and a dashboard links every payment to its
+on-chain transaction.
+
+Built for **Stellar Hacks: Full Orbit** (DoraHacks). All code was written during the hackathon window.
+
+## What it does
+
+- **Server** (`server/`): an Express API with two paid endpoints. A request without payment gets
+  `402 Payment Required` with a USDC price. A request with a valid signed payment gets the data.
+  - `GET /markdown?url=` fetches a public web page and returns readable markdown. $0.01
+  - `GET /account?address=` returns a Stellar account profile and simple risk flags (account age,
+    XLM balance, trustlines, signers, recent operations) from Horizon. $0.01
+- **Agent** (`agent/`): an x402 client with a spending policy: a maximum price per call and a
+  daily cap. The policy runs *before* a payment is signed. Every decision (paid or skipped, and why)
+  is logged.
+- **Dashboard** (`dashboard/`): revenue per route and per payer, plus every settled payment with a
+  link to the transaction on Stellar Expert.
+
+## Who it is for
+
+Developers who want to sell an API to AI agents without building accounts or billing, and
+developers building agents who need hard limits on what an agent can spend.
+
+## How it works
+
+1. Agent calls an endpoint. Server answers `402` with price, asset (USDC) and `payTo`.
+2. The agent checks its budget. Over the limit: it refuses and logs why. Otherwise it signs a
+   Soroban authorization entry for the USDC transfer.
+3. The agent retries with the signed payment. The server sends it to the facilitator
+   ([Built on Stellar](https://developers.stellar.org/docs/build/agentic-payments/x402/built-on-stellar),
+   OpenZeppelin Relayer) which verifies and settles it on-chain.
+4. The server returns the data, and records the payer, amount and transaction hash in
+   `data/payments.json`, which the dashboard reads.
+
+Packages: `@x402/stellar`, `@x402/express`, `@x402/fetch`, `@x402/core`.
+
+## How to run (testnet)
+
+Requires Node 22+.
+
+```bash
+git clone <this repo> && cd milla
+npm install
+cp .env.example .env
+```
+
+**1. Create two testnet accounts** (seller and agent), for example with the Stellar CLI:
+
+```bash
+stellar keys generate --network testnet seller
+stellar keys generate --network testnet agent
+stellar keys address seller   # -> SELLER_ADDRESS
+stellar keys show agent       # -> AGENT_SECRET
+```
+
+**2. Fund them.** Get testnet XLM at <https://lab.stellar.org/account/fund>. On the same page add a
+USDC trustline to **both** accounts (the seller cannot receive USDC without one). Then get testnet
+USDC for the **agent** at <https://faucet.circle.com> (choose Stellar Testnet).
+
+**3. Facilitator key.** Generate one at <https://channels.openzeppelin.com/testnet/gen> and put it
+in `FACILITATOR_API_KEY`.
+
+**4. Run.** In one terminal:
+
+```bash
+npm run server
+```
+
+In a second terminal:
+
+```bash
+npm run demo
+```
+
+The demo makes three paid calls, then shows a second agent with a too-small budget refusing to pay.
+Open <http://localhost:3001/> to see the payments and their transaction links.
+
+Environment variables are documented in `.env.example`. Never commit `.env`.
+
+## Verified on-chain
+
+Seller address: _fill in_
+
+| Route | Transaction |
+| --- | --- |
+| _fill in_ | _fill in_ |
+
+## What is unfinished or simplified
+
+- Testnet only. Mainnet needs `STELLAR_NETWORK=stellar:pubnet`, a mainnet RPC URL and facilitator key
+  (not tested).
+- The markdown converter is a small regex-based one, good for article-style pages, not a full HTML parser.
+- `/markdown` fetches arbitrary URLs for the caller. Before running this publicly, add an allowlist or
+  SSRF protection.
+- Payment log and agent ledger are JSON files, not a database.
+- Testnet resets periodically and wipes accounts, so re-run the setup steps if payments start failing.
+- The server and agent code has been typechecked and the 402 response and budget refusal tested locally;
+  the full on-chain payment flow must be run against testnet (see above).
+
+## License
+
+MIT

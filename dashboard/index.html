@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Milla</title>
+<style>
+  :root { --bg:#0e1116; --card:#171c24; --line:#262d38; --text:#e7ecf3; --mute:#8a96a8; --accent:#5eead4; }
+  @media (prefers-color-scheme: light) {
+    :root { --bg:#f6f7f9; --card:#fff; --line:#e3e6eb; --text:#141821; --mute:#667085; --accent:#0f766e; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.5 system-ui,sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 32px 16px 64px; }
+  h1 { margin:0 0 4px; font-size: 26px; }
+  .sub { color:var(--mute); margin-bottom: 24px; }
+  .tiles { display:grid; grid-template-columns: repeat(auto-fit,minmax(180px,1fr)); gap:12px; margin-bottom:24px; }
+  .tile, .panel { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; }
+  .tile .k { color:var(--mute); font-size:13px; }
+  .tile .v { font-size:28px; font-weight:650; margin-top:4px; font-variant-numeric: tabular-nums; }
+  .cols { display:grid; grid-template-columns: repeat(auto-fit,minmax(300px,1fr)); gap:12px; margin-bottom:24px; }
+  h2 { font-size:15px; margin:0 0 12px; color:var(--mute); font-weight:600; }
+  table { width:100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); font-size:14px; }
+  th { color:var(--mute); font-weight:500; }
+  td.num, th.num { text-align:right; }
+  a { color:var(--accent); text-decoration:none; } a:hover { text-decoration:underline; }
+  code { font-family: ui-monospace,monospace; font-size:13px; }
+  .empty { color:var(--mute); padding:12px 0; }
+  .scroll { overflow-x:auto; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Milla</h1>
+  <div class="sub" id="sub">Loading…</div>
+  <div class="tiles">
+    <div class="tile"><div class="k">Revenue (USDC)</div><div class="v" id="rev">–</div></div>
+    <div class="tile"><div class="k">Paid calls</div><div class="v" id="cnt">–</div></div>
+    <div class="tile"><div class="k">Distinct payers</div><div class="v" id="payers">–</div></div>
+  </div>
+  <div class="cols">
+    <div class="panel"><h2>Revenue by route</h2><div id="byRoute"></div></div>
+    <div class="panel"><h2>Revenue by payer</h2><div id="byPayer"></div></div>
+  </div>
+  <div class="panel scroll"><h2>Settled payments (each links to its on-chain transaction)</h2><div id="list"></div></div>
+</main>
+<script>
+const short = (s) => s.length > 14 ? s.slice(0,6) + "…" + s.slice(-6) : s;
+const money = (n) => n.toFixed(4);
+
+function group(rows, key) {
+  const m = new Map();
+  for (const r of rows) {
+    const g = m.get(r[key]) ?? { n: 0, usdc: 0 };
+    g.n += 1; g.usdc += Number(r.amountUsdc);
+    m.set(r[key], g);
+  }
+  return [...m.entries()].sort((a, b) => b[1].usdc - a[1].usdc);
+}
+
+function table(headers, rows) {
+  if (!rows.length) return '<div class="empty">No payments yet.</div>';
+  const th = headers.map((h, i) => `<th class="${i > 0 && h.num ? 'num' : ''}">${h.t}</th>`).join("");
+  return `<table><tr>${th}</tr>${rows.join("")}</table>`;
+}
+
+async function load() {
+  const res = await fetch("/api/payments");
+  const { explorer, seller, payments } = await res.json();
+  document.getElementById("sub").innerHTML =
+    `Seller <code>${short(seller)}</code> · ${payments.length ? "live data from payments.json" : "waiting for the first payment"}`;
+  document.getElementById("rev").textContent = money(payments.reduce((a, p) => a + Number(p.amountUsdc), 0));
+  document.getElementById("cnt").textContent = payments.length;
+  document.getElementById("payers").textContent = new Set(payments.map((p) => p.payer)).size;
+
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
+  document.getElementById("byRoute").innerHTML = table(
+    [{t:"Route"},{t:"Calls",num:1},{t:"USDC",num:1}],
+    group(payments, "route").map(([k, g]) => `<tr><td><code>${esc(k)}</code></td><td class="num">${g.n}</td><td class="num">${money(g.usdc)}</td></tr>`));
+  document.getElementById("byPayer").innerHTML = table(
+    [{t:"Payer"},{t:"Calls",num:1},{t:"USDC",num:1}],
+    group(payments, "payer").map(([k, g]) => `<tr><td><code>${esc(short(k))}</code></td><td class="num">${g.n}</td><td class="num">${money(g.usdc)}</td></tr>`));
+  document.getElementById("list").innerHTML = table(
+    [{t:"Time"},{t:"Route"},{t:"Payer"},{t:"USDC",num:1},{t:"Transaction"}],
+    [...payments].reverse().map((p) => `<tr><td>${esc(new Date(p.time).toLocaleString())}</td><td><code>${esc(p.route)}</code></td><td><code>${esc(short(p.payer))}</code></td><td class="num">${esc(p.amountUsdc)}</td><td><a href="${esc(explorer + p.txHash)}" target="_blank" rel="noopener"><code>${esc(short(p.txHash))}</code></a></td></tr>`));
+}
+load();
+setInterval(load, 5000);
+</script>
+</body>
+</html>
