@@ -93,8 +93,8 @@ Seller address: _fill in_
 - Testnet only. Mainnet needs `STELLAR_NETWORK=stellar:pubnet`, a mainnet RPC URL and facilitator key
   (not tested).
 - The markdown converter is a small regex-based one, good for article-style pages, not a full HTML parser.
-- `/markdown` fetches arbitrary URLs for the caller. Before running this publicly, add an allowlist or
-  SSRF protection.
+- `/markdown` fetches URLs for the caller. It blocks private, loopback and link-local hosts and does not
+  follow redirects, but it is a basic guard, not a full SSRF defence. Add an allowlist before real use.
 - Payment log and agent ledger are JSON files, not a database.
 - Testnet resets periodically and wipes accounts, so re-run the setup steps if payments start failing.
 - The server and agent code has been typechecked and the 402 response and budget refusal tested locally;

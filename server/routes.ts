@@ -1,4 +1,6 @@
 import type { Request, Response } from "express";
+import dns from "node:dns/promises";
+import net from "node:net";
 
 const HORIZON = (process.env.HORIZON_URL ??
   "https://horizon-testnet.stellar.org").replace(/\/$/, "");
@@ -14,7 +16,16 @@ export async function markdown(req: Request, res: Response) {
     res.status(400).json({ error: "Provide ?url=https://..." });
     return;
   }
-  const r = await fetch(target, { headers: { "user-agent": "milla/1.0" }, redirect: "follow" });
+  if (!(await isPublicHost(target.hostname))) {
+    res.status(400).json({ error: "URL must point to a public internet host" });
+    return;
+  }
+  // Redirects are not followed automatically, so a public URL cannot bounce us to a private one.
+  const r = await fetch(target, { headers: { "user-agent": "milla/1.0" }, redirect: "manual" });
+  if (r.status >= 300 && r.status < 400) {
+    res.status(502).json({ error: "Redirects are not followed", location: r.headers.get("location") });
+    return;
+  }
   if (!r.ok) {
     res.status(502).json({ error: `Upstream returned ${r.status}` });
     return;
@@ -84,3 +95,30 @@ const strip = (t: string) => t.replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim
 const decode = (t: string) => t
   .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<")
   .replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+
+/** Reject localhost, private, link-local and other non-public addresses (basic SSRF guard). */
+async function isPublicHost(hostname: string): Promise<boolean> {
+  const addrs = net.isIP(hostname)
+    ? [hostname]
+    : (await dns.lookup(hostname, { all: true }).catch(() => [])).map((a) => a.address);
+  if (addrs.length === 0) return false;
+  return addrs.every((ip) => !isPrivateIp(ip));
+}
+
+function isPrivateIp(ip: string): boolean {
+  if (net.isIPv4(ip)) {
+    const [a, b] = ip.split(".").map(Number);
+    return (
+      a === 0 || a === 10 || a === 127 ||
+      (a === 169 && b === 254) ||
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168) ||
+      (a === 100 && b >= 64 && b <= 127) ||
+      a >= 224
+    );
+  }
+  const v = ip.toLowerCase();
+  return v === "::1" || v === "::" || v.startsWith("fc") || v.startsWith("fd") ||
+    v.startsWith("fe80") || v.startsWith("::ffff:127.") || v.startsWith("::ffff:10.") ||
+    v.startsWith("::ffff:192.168.") || v.startsWith("::ffff:169.254.");
+}
