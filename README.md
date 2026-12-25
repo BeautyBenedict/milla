@@ -82,8 +82,12 @@ Environment variables are documented in `.env.example`. Never commit `.env`.
 
 ## Verified on-chain
 
-Real settled payments from a run on Stellar testnet, with a link to each transaction, are in
-[PROOF.md](PROOF.md). It is generated from the payment log by `npm run proof`.
+Real settled payments from runs on Stellar testnet (Dec 25 2026), with a link to each transaction,
+are in [PROOF.md](PROOF.md). It is generated from the payment log by `npm run proof`.
+
+- Seller (receives USDC): `GCNAMJGELIQVGG7TZ5PMUXHKJYI2L4EXHVKWG4DMVNMS6JAIYDO4Z2MO`
+- Agent (pays USDC): `GDRTWIFOAM44SFMIOKMIZJM66IPYSJ6E6J2JL2HDZFAWXC6LQZTGBIWS`
+- USDC issuer (Circle testnet): `GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5`
 
 ## What is unfinished or simplified
 
@@ -94,8 +98,8 @@ Real settled payments from a run on Stellar testnet, with a link to each transac
   follow redirects, but it is a basic guard, not a full SSRF defence. Add an allowlist before real use.
 - Payment log and agent ledger are JSON files, not a database.
 - Testnet resets periodically and wipes accounts, so re-run the setup steps if payments start failing.
-- The server and agent code has been typechecked and the 402 response and budget refusal tested locally;
-  the full on-chain payment flow must be run against testnet (see above).
+- The full flow (402, signed payment, facilitator settlement, payment log) has been run end to end on
+  testnet; see PROOF.md. Mainnet and any other facilitator have not been tested.
 
 ## License
 
