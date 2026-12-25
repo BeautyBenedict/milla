@@ -16,14 +16,33 @@ export async function markdown(req: Request, res: Response) {
     res.status(400).json({ error: "Provide ?url=https://..." });
     return;
   }
-  if (!(await isPublicHost(target.hostname))) {
-    res.status(400).json({ error: "URL must point to a public internet host" });
-    return;
+  // Follow up to 4 redirects by hand, re-checking every hop, so a public URL
+  // cannot bounce the server to a private address.
+  let current = target;
+  let r: globalThis.Response | undefined;
+  for (let hop = 0; hop <= 4; hop++) {
+    if (!(await isPublicHost(current.hostname))) {
+      res.status(400).json({ error: "URL must point to a public internet host" });
+      return;
+    }
+    r = await fetch(current, { headers: { "user-agent": "milla/1.0" }, redirect: "manual" });
+    const loc = r.headers.get("location");
+    if (r.status >= 300 && r.status < 400 && loc) {
+      let next: URL;
+      try {
+        next = new URL(loc, current);
+        if (!["http:", "https:"].includes(next.protocol)) throw new Error();
+      } catch {
+        res.status(502).json({ error: "Bad redirect from upstream" });
+        return;
+      }
+      current = next;
+      continue;
+    }
+    break;
   }
-  // Redirects are not followed automatically, so a public URL cannot bounce us to a private one.
-  const r = await fetch(target, { headers: { "user-agent": "milla/1.0" }, redirect: "manual" });
-  if (r.status >= 300 && r.status < 400) {
-    res.status(502).json({ error: "Redirects are not followed", location: r.headers.get("location") });
+  if (!r || (r.status >= 300 && r.status < 400)) {
+    res.status(502).json({ error: "Too many redirects" });
     return;
   }
   if (!r.ok) {
@@ -31,7 +50,7 @@ export async function markdown(req: Request, res: Response) {
     return;
   }
   const html = await r.text();
-  res.json({ url: target.toString(), markdown: htmlToMarkdown(html) });
+  res.json({ url: current.toString(), markdown: htmlToMarkdown(html) });
 }
 
 /** GET /account?address=G... -> profile and simple risk flags from Horizon */

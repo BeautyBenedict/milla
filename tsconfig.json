@@ -9,5 +9,5 @@
     "noEmit": true,
     "types": ["node"]
   },
-  "include": ["server", "agent", "shared"]
+  "include": ["server", "agent", "shared", "scripts"]
 }
