@@ -3,7 +3,10 @@ import "dotenv/config";
 export function need(name: string): string {
   const v = process.env[name];
   if (!v || v.includes("...")) {
-    console.error(`Missing env var ${name}. Copy .env.example to .env and fill it in.`);
+    const msg = `Missing env var ${name}. Copy .env.example to .env and fill it in.`;
+    // On a hosted deployment, throw so the error is reported; on the command line, exit cleanly.
+    if (process.env.VERCEL) throw new Error(msg);
+    console.error(msg);
     process.exit(1);
   }
   return v;
