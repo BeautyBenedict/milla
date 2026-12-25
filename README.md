@@ -63,20 +63,19 @@ USDC for the **agent** at <https://faucet.circle.com> (choose Stellar Testnet).
 **3. Facilitator key.** Generate one at <https://channels.openzeppelin.com/testnet/gen> and put it
 in `FACILITATOR_API_KEY`.
 
-**4. Run.** In one terminal:
+**4. Run the demo: one command.**
 
 ```bash
-npm run server
+npm run demo:all
 ```
 
-In a second terminal:
+This starts the server, runs the agent demo (three paid calls, then a second agent with a too-small
+budget refusing to pay), and keeps the dashboard up at <http://localhost:3001/> until you press Ctrl+C.
 
-```bash
-npm run demo
-```
+To run the two parts separately, use `npm run server` in one terminal and `npm run demo` in another.
+(`npm run all` is the author's helper: it also commits `PROOF.md` and pushes. Judges do not need it.)
 
-The demo makes three paid calls (`npm run all` runs the server, the demo and the proof export in one go), then shows a second agent with a too-small budget refusing to pay.
-Open <http://localhost:3001/> to see the payments and their transaction links.
+The dashboard lists every settled payment with a link to its transaction.
 
 Environment variables are documented in `.env.example`. Never commit `.env`.
 

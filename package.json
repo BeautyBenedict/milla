@@ -9,7 +9,8 @@
     "demo": "tsx agent/demo.ts",
     "typecheck": "tsc -p .",
     "proof": "tsx scripts/export-proof.ts",
-    "all": "bash scripts/run-all.sh"
+    "all": "bash scripts/run-all.sh",
+    "demo:all": "bash scripts/demo-all.sh"
   },
   "keywords": [],
   "author": "",
