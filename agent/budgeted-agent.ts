@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { x402Client, x402HTTPClient } from "@x402/core/client";
 import { wrapFetchWithPayment } from "@x402/fetch";
@@ -18,7 +19,9 @@ export interface Decision {
   explorer?: string;
 }
 
-const LEDGER = path.resolve(process.cwd(), "data", "agent-ledger.json");
+const LEDGER = process.env.VERCEL
+  ? path.join(os.tmpdir(), "milla-agent-ledger.json")
+  : path.resolve(process.cwd(), "data", "agent-ledger.json");
 const USDC_DECIMALS = 1e7; // Stellar USDC (SAC) uses 7 decimals
 
 function today() { return new Date().toISOString().slice(0, 10); }

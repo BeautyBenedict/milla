@@ -16,7 +16,7 @@ Built for **Stellar Hacks: Full Orbit** (DoraHacks). All code was written during
 - **Agent** (`agent/`): an x402 client with a spending policy: a maximum price per call and a
   daily cap. The policy runs *before* a payment is signed. Every decision (paid or skipped, and why)
   is logged.
-- **Dashboard** (`dashboard/`): revenue per route and per payer, plus every settled payment with a
+- **Dashboard** (`public/`): revenue per route and per payer, plus every settled payment with a
   link to the transaction on Stellar Expert.
 
 ## Who it is for
@@ -36,6 +36,15 @@ developers building agents who need hard limits on what an agent can spend.
    `data/payments.json`, which the dashboard reads.
 
 Packages: `@x402/stellar`, `@x402/express`, `@x402/fetch`, `@x402/core`.
+
+## Live demo
+
+A hosted version runs on Vercel (Stellar testnet): LIVE_URL_PLACEHOLDER
+
+It has a **Try it live** panel: one button shows the `402 Payment Required` response an unpaid call gets,
+and one runs the budgeted agent with real testnet payments, showing each paid call (with its transaction
+link) and a tight-budget agent refusing to pay. The dashboard below it lists settled payments, including the
+verified ones from earlier runs in [PROOF.md](PROOF.md).
 
 ## How to run (testnet)
 
@@ -95,7 +104,11 @@ are in [PROOF.md](PROOF.md). It is generated from the payment log by `npm run pr
 - The markdown converter is a small regex-based one, good for article-style pages, not a full HTML parser.
 - `/markdown` fetches URLs for the caller. It blocks private, loopback and link-local hosts and does not
   follow redirects, but it is a basic guard, not a full SSRF defence. Add an allowlist before real use.
-- Payment log and agent ledger are JSON files, not a database.
+- Payment log and agent ledger are JSON files, not a database. On the hosted (Vercel) demo they live in
+  the instance's temp folder, so new payments disappear when the instance restarts; the earlier verified
+  payments are always shown because they are bundled from PROOF.md.
+- The hosted demo signs with a throwaway testnet agent key held in an environment variable, rate limited
+  to a few runs per minute. It has no value outside testnet.
 - Testnet resets periodically and wipes accounts, so re-run the setup steps if payments start failing.
 - The full flow (402, signed payment, facilitator settlement, payment log) has been run end to end on
   testnet; see PROOF.md. Mainnet and any other facilitator have not been tested.

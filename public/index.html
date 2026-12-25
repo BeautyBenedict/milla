@@ -28,12 +28,44 @@
   code { font-family: ui-monospace,monospace; font-size:13px; }
   .empty { color:var(--mute); padding:12px 0; }
   .scroll { overflow-x:auto; }
+  .lede { max-width: 62ch; margin: 0 0 20px; color: var(--mute); }
+  .try { margin-bottom: 24px; }
+  .try h2 { color: var(--text); font-size: 17px; }
+  .row { display:flex; flex-wrap:wrap; gap:8px; margin: 12px 0; }
+  button { font: inherit; cursor: pointer; border-radius: 8px; padding: 10px 14px; border: 1px solid var(--line);
+           background: var(--card); color: var(--text); }
+  button.primary { background: var(--accent); color: #06201c; border-color: var(--accent); font-weight: 600; }
+  button:disabled { opacity: .55; cursor: progress; }
+  pre.out { margin: 0; padding: 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px;
+            overflow-x:auto; font-size: 12.5px; white-space: pre-wrap; word-break: break-word; display:none; }
+  .step { border-top: 1px solid var(--line); padding: 10px 0; }
+  .step:first-child { border-top: 0; }
+  .tag { display:inline-block; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; margin-right: 8px; }
+  .tag.paid { background: rgba(94,234,212,.18); color: var(--accent); }
+  .tag.skipped { background: rgba(250,204,21,.18); color: #b7791f; }
+  .tag.error { background: rgba(248,113,113,.18); color: #c53030; }
+  .note { color: var(--mute); font-size: 13px; margin-top: 8px; }
+  #steps { display:none; }
 </style>
 </head>
 <body>
 <main>
   <h1>Milla</h1>
   <div class="sub" id="sub">Loading…</div>
+  <p class="lede">Pay-per-call APIs for AI agents on Stellar. Agents pay in USDC over x402, a budget policy
+  decides what is worth paying for, and every payment links to its on-chain transaction.</p>
+
+  <div class="panel try">
+    <h2>Try it live (Stellar testnet)</h2>
+    <div class="row">
+      <button id="b402">1. Call an API without paying</button>
+      <button id="bdemo" class="primary">2. Run the agent demo (real payments)</button>
+    </div>
+    <pre class="out" id="out402"></pre>
+    <div id="steps" class="panel" style="margin-top:12px"></div>
+    <div class="note" id="demoNote">The demo makes two paid calls ($0.01 each), then shows an agent with a too-small budget refusing to pay.
+    It takes about 15 seconds because each payment waits for the Stellar ledger.</div>
+  </div>
   <div class="tiles">
     <div class="tile"><div class="k">Revenue (USDC)</div><div class="v" id="rev">–</div></div>
     <div class="tile"><div class="k">Paid calls</div><div class="v" id="cnt">–</div></div>
@@ -65,11 +97,60 @@ function table(headers, rows) {
   return `<table><tr>${th}</tr>${rows.join("")}</table>`;
 }
 
+
+let sellerAddr = "";
+const stepsEl = document.getElementById("steps");
+const out402 = document.getElementById("out402");
+
+document.getElementById("b402").addEventListener("click", async () => {
+  out402.style.display = "block";
+  out402.textContent = "Calling /account with no payment…";
+  try {
+    const r = await fetch("/account?address=" + encodeURIComponent(sellerAddr));
+    let detail = "";
+    const h = r.headers.get("payment-required");
+    if (h) { try { detail = "\n\n" + JSON.stringify(JSON.parse(atob(h)), null, 2); } catch { detail = "\n\n" + h; } }
+    else { detail = "\n\n" + (await r.text()).slice(0, 800); }
+    out402.textContent = "HTTP " + r.status + " " + (r.statusText || (r.status === 402 ? "Payment Required" : "")) + detail;
+  } catch (e) { out402.textContent = "Request failed: " + e; }
+});
+
+document.getElementById("bdemo").addEventListener("click", async (ev) => {
+  const btn = ev.currentTarget;
+  btn.disabled = true; btn.textContent = "Running… (about 15s)";
+  stepsEl.style.display = "block";
+  stepsEl.textContent = "Agent is paying on Stellar testnet…";
+  try {
+    const r = await fetch("/api/demo", { method: "POST" });
+    const j = await r.json();
+    stepsEl.textContent = "";
+    if (!r.ok) { stepsEl.textContent = j.error || "Demo failed"; }
+    else {
+      for (const st of j.results) {
+        const d = st.decision;
+        const box = document.createElement("div"); box.className = "step";
+        const tag = document.createElement("span"); tag.className = "tag " + d.decision; tag.textContent = d.decision.toUpperCase();
+        box.append(tag, document.createTextNode(st.label + (d.amountUsdc !== undefined ? "  ($" + d.amountUsdc + ")" : "")));
+        const why = document.createElement("div"); why.className = "note"; why.textContent = "why: " + d.reason; box.append(why);
+        if (d.explorer) {
+          const a = document.createElement("a"); a.href = d.explorer; a.target = "_blank"; a.rel = "noopener";
+          a.textContent = "View transaction " + d.txHash.slice(0, 10) + "…"; const w = document.createElement("div"); w.className = "note"; w.append(a); box.append(w);
+        }
+        if (st.preview) { const pv = document.createElement("div"); pv.className = "note"; pv.textContent = "got: " + st.preview + "…"; box.append(pv); }
+        stepsEl.append(box);
+      }
+    }
+  } catch (e) { stepsEl.textContent = "Demo failed: " + e; }
+  btn.disabled = false; btn.textContent = "2. Run the agent demo (real payments)";
+  load();
+});
+
 async function load() {
   const res = await fetch("/api/payments");
   const { explorer, seller, payments } = await res.json();
+  sellerAddr = seller;
   document.getElementById("sub").innerHTML =
-    `Seller <code>${short(seller)}</code> · ${payments.length ? "live data from payments.json" : "waiting for the first payment"}`;
+    `Seller <code>${short(seller)}</code> · ${payments.length ? "includes verified payments from earlier runs (see PROOF.md)" : "waiting for the first payment"}`;
   document.getElementById("rev").textContent = money(payments.reduce((a, p) => a + Number(p.amountUsdc), 0));
   document.getElementById("cnt").textContent = payments.length;
   document.getElementById("payers").textContent = new Set(payments.map((p) => p.payer)).size;
