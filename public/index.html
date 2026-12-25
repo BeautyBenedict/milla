@@ -43,6 +43,7 @@
   .tag { display:inline-block; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; margin-right: 8px; }
   .tag.paid { background: rgba(94,234,212,.18); color: var(--accent); }
   .tag.skipped { background: rgba(250,204,21,.18); color: #b7791f; }
+  .tag.blocked { background: rgba(248,113,113,.18); color: #c53030; }
   .tag.error { background: rgba(248,113,113,.18); color: #c53030; }
   .note { color: var(--mute); font-size: 13px; margin-top: 8px; }
   #steps { display:none; }
@@ -63,7 +64,7 @@
     </div>
     <pre class="out" id="out402"></pre>
     <div id="steps" class="panel" style="margin-top:12px"></div>
-    <div class="note" id="demoNote">The demo makes two paid calls ($0.01 each), then shows an agent with a too-small budget refusing to pay.
+    <div class="note" id="demoNote">The demo makes two paid calls ($0.01 each), then shows two refusals: an agent whose budget is too small, and an agent that blocks a payee it does not know (a simulated hostile seller).
     It takes about 15 seconds because each payment waits for the Stellar ledger.</div>
   </div>
   <div class="tiles">

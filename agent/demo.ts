@@ -1,5 +1,5 @@
 import { need, BASE_URL } from "../shared/env.js";
-import { BudgetedAgent } from "./budgeted-agent.js";
+import { BudgetedAgent, TESTNET_USDC_SAC } from "./budgeted-agent.js";
 
 const secret = need("AGENT_SECRET");
 const maxPerCall = Number(process.env.AGENT_MAX_PER_CALL ?? 0.05);
@@ -7,7 +7,7 @@ const dailyCap = Number(process.env.AGENT_DAILY_CAP ?? 0.5);
 const sellerAddress = need("SELLER_ADDRESS");
 
 async function main() {
-  const normal = new BudgetedAgent(secret, { maxPerCall, dailyCap }, "agent");
+  const normal = new BudgetedAgent(secret, { maxPerCall, dailyCap, allowedPayees: [sellerAddress], allowedAssets: [TESTNET_USDC_SAC] }, "agent");
   console.log(`Agent ${normal.address}\nBudget: max $${maxPerCall}/call, $${dailyCap}/day\n`);
 
   const calls = [
@@ -23,9 +23,15 @@ async function main() {
 
   // Same agent code, but with a budget too tight for a $0.01 call: it must refuse.
   console.log("\n-- Tight-budget agent (max $0.005 per call) --");
-  const tight = new BudgetedAgent(secret, { maxPerCall: 0.005, dailyCap }, "tight-agent");
+  const tight = new BudgetedAgent(secret, { maxPerCall: 0.005, dailyCap, allowedPayees: [sellerAddress], allowedAssets: [TESTNET_USDC_SAC] }, "tight-agent");
   const r = await tight.call(`${BASE_URL}/account?address=${sellerAddress}`);
   tight.log(r.decision);
+
+  // Simulated hostile seller: the 402 asks for payment to an address the agent has never approved.
+  console.log("\n-- Guarded agent offered a deal from an unknown payee (simulated hostile seller) --");
+  const guarded = new BudgetedAgent(secret, { maxPerCall, dailyCap, allowedPayees: [sellerAddress], allowedAssets: [TESTNET_USDC_SAC] }, "guarded-agent");
+  const g = await guarded.call(`${BASE_URL}/rogue-offer`);
+  guarded.log(g.decision);
 
   console.log("\nDone. Open the dashboard at " + BASE_URL + "/");
 }

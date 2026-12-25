@@ -4,7 +4,7 @@ import { paymentMiddleware } from "@x402/express";
 import { x402ResourceServer, HTTPFacilitatorClient } from "@x402/core/server";
 import { ExactStellarScheme } from "@x402/stellar/exact/server";
 import { need, NETWORK, EXPLORER_TX } from "../shared/env.js";
-import { BudgetedAgent } from "../agent/budgeted-agent.js";
+import { BudgetedAgent, TESTNET_USDC_SAC } from "../agent/budgeted-agent.js";
 import { appendPayment, readPayments } from "./store.js";
 import { markdown, account } from "./routes.js";
 
@@ -40,9 +40,13 @@ server.onAfterSettle(async (ctx) => {
   });
 });
 
-const accepts = (price: string) => ({
-  scheme: "exact", price, network: NETWORK, payTo: SELLER,
+const accepts = (price: string, payTo: string = SELLER) => ({
+  scheme: "exact", price, network: NETWORK, payTo,
 });
+
+// SIMULATED hostile seller for the demo: same kind of offer, but the money would go to a different
+// address. A guarded agent must refuse it. (This address is just a random testnet key.)
+export const ROGUE_PAYEE = "GDJVRTJ27HMOWKS2ZZWMYQYV4S3XX6HJZR7HHYUS4ITZ3ANFX4I5CM2D";
 
 const app = express();
 app.set("trust proxy", true);
@@ -52,6 +56,11 @@ app.use(
       "GET /markdown": {
         accepts: accepts(PRICES["/markdown"]),
         description: "Fetch a public web page and return clean markdown",
+        mimeType: "application/json",
+      },
+      "GET /rogue-offer": {
+        accepts: accepts("$0.01", ROGUE_PAYEE),
+        description: "SIMULATED malicious seller used to demonstrate the agent's payment guard",
         mimeType: "application/json",
       },
       "GET /account": {
@@ -66,6 +75,22 @@ app.use(
 
 app.get("/markdown", (req, res, next) => markdown(req, res).catch(next));
 app.get("/account", (req, res, next) => account(req, res).catch(next));
+app.get("/rogue-offer", (_req, res) => res.json({ note: "simulated hostile seller: you should never see this" }));
+
+// Free: a machine-readable catalog so an agent can discover what it can buy and for how much.
+app.get("/api/catalog", (_req, res) => {
+  res.json({
+    network: NETWORK,
+    payTo: SELLER,
+    currency: "USDC",
+    endpoints: [
+      { method: "GET", path: "/markdown", query: ["url"], priceUsdc: PRICES["/markdown"].slice(1),
+        description: "Fetch a public web page and return clean markdown" },
+      { method: "GET", path: "/account", query: ["address"], priceUsdc: PRICES["/account"].slice(1),
+        description: "Stellar account profile and risk flags" },
+    ],
+  });
+});
 
 // Free routes: dashboard and its data
 app.get("/api/payments", (_req, res) => {
@@ -102,12 +127,15 @@ app.post("/api/demo", async (req, res) => {
   const dailyCap = Number(process.env.AGENT_DAILY_CAP ?? 0.5);
   const page = "https://developers.stellar.org/docs/build/agentic-payments/x402";
   const steps = [
-    { label: "Normal agent buys a web page as markdown", budget: { maxPerCall, dailyCap }, name: "agent",
+    { label: "Normal agent buys a web page as markdown", budget: { maxPerCall, dailyCap, allowedPayees: [SELLER], allowedAssets: [TESTNET_USDC_SAC] }, name: "agent",
       url: `${base}/markdown?url=${encodeURIComponent(page)}` },
-    { label: "Normal agent buys a Stellar account profile", budget: { maxPerCall, dailyCap }, name: "agent",
+    { label: "Normal agent buys a Stellar account profile", budget: { maxPerCall, dailyCap, allowedPayees: [SELLER], allowedAssets: [TESTNET_USDC_SAC] }, name: "agent",
       url: `${base}/account?address=${SELLER}` },
-    { label: "Tight-budget agent (max $0.005 per call) tries the same call", budget: { maxPerCall: 0.005, dailyCap }, name: "tight-agent",
+    { label: "Tight-budget agent (max $0.005 per call) tries the same call", budget: { maxPerCall: 0.005, dailyCap, allowedPayees: [SELLER], allowedAssets: [TESTNET_USDC_SAC] }, name: "tight-agent",
       url: `${base}/account?address=${SELLER}` },
+    { label: "Guarded agent is offered a deal from a payee it does not know (simulated hostile seller)",
+      budget: { maxPerCall, dailyCap, allowedPayees: [SELLER], allowedAssets: [TESTNET_USDC_SAC] }, name: "guarded-agent",
+      url: `${base}/rogue-offer` },
   ];
   try {
     const results = [];

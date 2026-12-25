@@ -13,9 +13,12 @@ Built for **Stellar Hacks: Full Orbit** (DoraHacks). All code was written during
   - `GET /markdown?url=` fetches a public web page and returns readable markdown. $0.01
   - `GET /account?address=` returns a Stellar account profile and simple risk flags (account age,
     XLM balance, trustlines, signers, recent operations) from Horizon. $0.01
-- **Agent** (`agent/`): an x402 client with a spending policy: a maximum price per call and a
-  daily cap. The policy runs *before* a payment is signed. Every decision (paid or skipped, and why)
-  is logged.
+- **Agent** (`agent/`): an x402 client with a spending policy that runs *before* a payment is signed:
+  a maximum price per call, a daily cap, and a **payment guard** (allowed payee addresses and allowed
+  token). A plain x402 client pays whatever the 402 response says. Here, if an API changes who gets paid
+  or in what token, the agent blocks it. Every decision (paid, skipped or blocked, and why) is logged.
+- **Catalog** (`GET /api/catalog`, free): machine-readable list of what the server sells and for how much,
+  so an agent can discover prices before it buys.
 - **Dashboard** (`public/`): revenue per route and per payer, plus every settled payment with a
   link to the transaction on Stellar Expert.
 
@@ -99,6 +102,9 @@ are in [PROOF.md](PROOF.md). It is generated from the payment log by `npm run pr
 
 ## What is unfinished or simplified
 
+- `/rogue-offer` is a **simulated** hostile seller that exists only to demonstrate the payment guard. It is
+  on the same server, not a real third party. The guard checks the payee address and token contract; it does
+  not yet detect sudden price changes.
 - Testnet only. Mainnet needs `STELLAR_NETWORK=stellar:pubnet`, a mainnet RPC URL and facilitator key
   (not tested).
 - The markdown converter is a small regex-based one, good for article-style pages, not a full HTML parser.

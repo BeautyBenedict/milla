@@ -7,12 +7,22 @@ import { createEd25519Signer } from "@x402/stellar";
 import { ExactStellarScheme } from "@x402/stellar/exact/client";
 import { NETWORK, EXPLORER_TX } from "../shared/env.js";
 
-export interface Budget { maxPerCall: number; dailyCap: number } // USDC
+export interface Budget {
+  maxPerCall: number; // USDC
+  dailyCap: number;   // USDC
+  /** Only pay these payee addresses. Anything else is blocked before signing. */
+  allowedPayees?: string[];
+  /** Only pay in these token contracts. Anything else is blocked before signing. */
+  allowedAssets?: string[];
+}
+
+/** Circle's testnet USDC as a Stellar Asset Contract (what x402 on testnet asks for). */
+export const TESTNET_USDC_SAC = "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA";
 
 export interface Decision {
   time: string;
   url: string;
-  decision: "paid" | "skipped" | "free" | "error";
+  decision: "paid" | "skipped" | "blocked" | "free" | "error";
   reason: string;
   amountUsdc?: number;
   txHash?: string;
@@ -51,6 +61,17 @@ export class BudgetedAgent {
     // Budget policy runs BEFORE any payment is signed.
     client.onBeforePaymentCreation(async ({ selectedRequirements: r }) => {
       const price = Number(r.amount) / USDC_DECIMALS;
+      // Guard: who gets paid, and in what token. A server can change both in its 402 response.
+      if (this.budget.allowedPayees && !this.budget.allowedPayees.includes(r.payTo)) {
+        this.current = { ...this.base(), decision: "blocked", amountUsdc: price,
+          reason: `payee ${r.payTo.slice(0, 6)}…${r.payTo.slice(-6)} is not on the allowlist` };
+        return { abort: true as const, reason: this.current.reason };
+      }
+      if (this.budget.allowedAssets && !this.budget.allowedAssets.includes(r.asset)) {
+        this.current = { ...this.base(), decision: "blocked", amountUsdc: price,
+          reason: `token ${r.asset.slice(0, 6)}…${r.asset.slice(-6)} is not on the allowlist` };
+        return { abort: true as const, reason: this.current.reason };
+      }
       const spent = readSpent();
       if (price > this.budget.maxPerCall) {
         this.current = { ...this.base(), decision: "skipped", amountUsdc: price,
@@ -107,7 +128,7 @@ export class BudgetedAgent {
   }
 
   log(d: Decision) {
-    const tag = { paid: "PAID   ", skipped: "SKIPPED", free: "FREE   ", error: "ERROR  " }[d.decision];
+    const tag = { paid: "PAID   ", skipped: "SKIPPED", blocked: "BLOCKED", free: "FREE   ", error: "ERROR  " }[d.decision];
     const amt = d.amountUsdc !== undefined ? ` $${d.amountUsdc}` : "";
     console.log(`[${this.name}] ${tag}${amt}  ${d.url}\n          why: ${d.reason}` +
       (d.explorer ? `\n          tx:  ${d.explorer}` : ""));
