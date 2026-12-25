@@ -42,7 +42,7 @@ Packages: `@x402/stellar`, `@x402/express`, `@x402/fetch`, `@x402/core`.
 
 ## Live demo
 
-A hosted version runs on Vercel (Stellar testnet): LIVE_URL_PLACEHOLDER
+A hosted version runs on Vercel (Stellar testnet): **https://milla-alpha.vercel.app/**
 
 It has a **Try it live** panel: one button shows the `402 Payment Required` response an unpaid call gets,
 and one runs the budgeted agent with real testnet payments, showing each paid call (with its transaction
