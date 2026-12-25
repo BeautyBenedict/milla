@@ -75,18 +75,15 @@ In a second terminal:
 npm run demo
 ```
 
-The demo makes three paid calls, then shows a second agent with a too-small budget refusing to pay.
+The demo makes three paid calls (`npm run all` runs the server, the demo and the proof export in one go), then shows a second agent with a too-small budget refusing to pay.
 Open <http://localhost:3001/> to see the payments and their transaction links.
 
 Environment variables are documented in `.env.example`. Never commit `.env`.
 
 ## Verified on-chain
 
-Seller address: _fill in_
-
-| Route | Transaction |
-| --- | --- |
-| _fill in_ | _fill in_ |
+Real settled payments from a run on Stellar testnet, with a link to each transaction, are in
+[PROOF.md](PROOF.md). It is generated from the payment log by `npm run proof`.
 
 ## What is unfinished or simplified
 
